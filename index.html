@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14301f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Hearts Score</title>
+<style>
+:root{
+  --felt:#14301f; --felt2:#1b3d29; --paper:#f6f1e6; --ink:#1d1a16; --muted:#7a7266;
+  --line:#e2d9c6; --red:#b3242c; --red-soft:#f3dcdc; --ok:#2e6b45; --gold:#c49a2c;
+  --serif: "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --sans: -apple-system,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--felt);color:var(--ink);font-family:var(--sans)}
+body{min-height:100dvh;padding:env(safe-area-inset-top) 0 calc(96px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 14px}
+
+header{display:flex;align-items:flex-end;justify-content:space-between;padding:18px 4px 14px;color:var(--paper)}
+header h1{font-family:var(--serif);font-weight:600;font-size:28px;margin:0;letter-spacing:.3px}
+header h1 span{color:#e0636a}
+.meta{font-size:13px;opacity:.8;margin-top:2px}
+.pass{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.12);font-weight:600}
+.iconbtn{min-width:44px;min-height:44px;padding:0 12px;border-radius:12px;color:var(--paper);background:rgba(255,255,255,.1);font-size:14px;font-weight:600}
+
+.card{background:var(--paper);border-radius:16px;box-shadow:0 1px 0 rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.2);overflow:hidden}
+.board .row{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:10px;padding:14px 16px;border-top:1px solid var(--line);position:relative}
+.board .row:first-child{border-top:0}
+.rank{font-family:var(--serif);font-size:15px;color:var(--muted);text-align:center}
+.name{font-size:18px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{font-size:12px;color:var(--muted);margin-top:2px}
+.total{font-family:var(--serif);font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;line-height:1}
+.delta{font-size:12px;color:var(--muted);text-align:right;margin-top:3px;font-variant-numeric:tabular-nums}
+.delta.up{color:var(--red)} .delta.down{color:var(--ok)}
+.bar{position:absolute;left:0;bottom:0;height:3px;background:var(--red);opacity:.55;transition:width .3s}
+.leader .rank{color:var(--gold);font-weight:700}
+.leader .name::after{content:" ♛";color:var(--gold);font-size:15px}
+.danger .total{color:var(--red)}
+
+.banner{margin:14px 0 0;padding:16px;border-radius:16px;background:var(--gold);color:#241a02;text-align:center}
+.banner b{font-family:var(--serif);font-size:22px;display:block}
+
+h2{font-family:var(--serif);font-weight:600;color:var(--paper);font-size:18px;margin:26px 4px 10px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font-family:var(--sans);font-size:12px;opacity:.7;font-weight:400}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:10px 6px;text-align:center;font-size:15px;border-top:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:600;border-top:0;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td:first-child,th:first-child{text-align:left;padding-left:14px;color:var(--muted);width:44px}
+tbody tr{cursor:pointer}
+tbody tr:active{background:var(--red-soft)}
+td.q{color:var(--red);font-weight:700}
+td.moon{background:#efe6cf}
+.empty{padding:22px;text-align:center;color:var(--muted);font-size:14px}
+
+.fab{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--felt) 30%)}
+.primary{display:block;width:100%;max-width:532px;margin:0 auto;min-height:56px;border-radius:14px;background:var(--red);color:#fff;font-size:18px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.3)}
+.primary:disabled{opacity:.45}
+.secondary{min-height:48px;border-radius:12px;padding:0 16px;background:var(--line);font-weight:600}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:10}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:11;background:var(--paper);border-radius:20px 20px 0 0;max-height:92dvh;overflow:auto;
+  transform:translateY(100%);transition:transform .25s ease;padding:8px 0 calc(16px + env(safe-area-inset-bottom))}
+.open .scrim{display:block} .open .sheet{transform:none}
+.sheet .inner{max-width:560px;margin:0 auto;padding:0 16px}
+.grab{width:40px;height:5px;border-radius:9px;background:var(--line);margin:4px auto 10px}
+.sheet h3{font-family:var(--serif);font-size:22px;margin:4px 0 2px}
+.hint{font-size:13px;color:var(--muted);margin:0 0 12px}
+.erow{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.erow .name{font-size:16px}
+.erow .pts{font-size:12px;color:var(--muted)}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.step button{width:44px;height:44px;font-size:22px;font-weight:600;color:var(--red)}
+.step button:active{background:var(--red-soft)}
+.step output{min-width:44px;text-align:center;font-family:var(--serif);font-size:22px;font-variant-numeric:tabular-nums}
+.step output::after{content:"♥";font-size:13px;color:var(--red);margin-left:2px}
+.qbtn{width:52px;height:46px;border-radius:12px;border:1.5px dashed #c9bfa9;font-family:var(--serif);font-size:17px;font-weight:700;color:#b7ad98}
+.qbtn.on{border:1.5px solid var(--ink);background:var(--ink);color:#fff}
+.status{margin:12px 0;padding:10px 12px;border-radius:12px;background:#efe8d8;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+.status.good{background:#dfeee3;color:var(--ok)}
+.status.bad{background:var(--red-soft);color:var(--red)}
+.moonbox{margin:10px 0;padding:12px;border-radius:12px;background:#241f14;color:var(--paper)}
+.moonbox b{font-family:var(--serif);font-size:18px;display:block;margin-bottom:8px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{min-height:46px;border-radius:10px;background:rgba(255,255,255,.1);color:var(--paper);font-size:14px;font-weight:600;padding:4px 6px}
+.seg button.on{background:var(--gold);color:#241a02}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions .primary{flex:1}
+.del{color:var(--red);background:var(--red-soft)}
+
+/* setup */
+.field{display:block;margin:0 0 12px}
+.field span{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px}
+.field input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:0 14px;font-size:17px;background:#fff;color:var(--ink)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{min-width:48px;min-height:44px;border-radius:12px;background:#fff;border:1px solid var(--line);font-weight:700;font-size:16px}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:15px}
+.opt input{width:24px;height:24px;accent-color:var(--red)}
+@media (prefers-reduced-motion:reduce){.sheet,.bar{transition:none}}
+</style>
+</head>
+<body>
+<div id="app" class="wrap"></div>
+<div class="fab"><button class="primary" id="fabBtn"></button></div>
+<div id="sheetRoot"><div class="scrim" id="scrim"></div><div class="sheet"><div class="grab"></div><div class="inner" id="sheet"></div></div></div>
+
+<script>
+(function(){
+const KEY='hearts-score-v1';
+const PASS4=['Left','Right','Across','Hold'], PASSN=['Left','Right','Hold'];
+let S=load();
+let draft=null; // round being edited
+
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||null}catch(e){return null}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function passFor(i){const n=S.players.length;const c=n===4?PASS4:PASSN;return c[i%c.length]}
+function moonShooter(r){
+  const i=r.hearts.findIndex(h=>h===13);
+  return (i>=0 && r.queen===i)?i:-1;
+}
+function roundPts(r){
+  const n=S.players.length, sh=moonShooter(r);
+  if(sh>=0){
+    if(r.moon==='sub') return S.players.map((_,i)=>i===sh?-26:0);
+    return S.players.map((_,i)=>i===sh?0:26);
+  }
+  return S.players.map((_,i)=>r.hearts[i]+(r.queen===i?13:0)+(S.jack&&r.jack===i?-10:0));
+}
+function totals(){
+  const t=S.players.map(()=>0);
+  S.rounds.forEach(r=>{
+    const p=roundPts(r);
+    p.forEach((v,i)=>t[i]+=v);
+    if(S.jack && moonShooter(r)>=0 && r.jack!=null && r.jack>=0) t[r.jack]-=10;
+  });
+  return t;
+}
+function roundPtsFull(r){
+  const p=roundPts(r);
+  if(S.jack && moonShooter(r)>=0 && r.jack!=null && r.jack>=0) p[r.jack]-=10;
+  return p;
+}
+
+/* ---------- render ---------- */
+function render(){
+  if(!S){renderSetup();return}
+  const n=S.players.length, t=totals();
+  const over=t.some(v=>v>=S.target);
+  const min=Math.min(...t);
+  const order=t.map((v,i)=>i).sort((a,b)=>t[a]-t[b]);
+  const last=S.rounds.length?roundPtsFull(S.rounds[S.rounds.length-1]):null;
+  const rnum=S.rounds.length+1;
+
+  let h=`<header><div><h1><span>♥</span> Hearts</h1>
+    <div class="meta">${over?'Game over':`Round ${rnum}`} · to ${S.target}${over?'':`<span class="pass">Pass ${passFor(S.rounds.length)}</span>`}</div></div>
+    <button class="iconbtn" id="menuBtn" aria-label="Game menu">Menu</button></header>`;
+
+  if(over){
+    const winners=order.filter(i=>t[i]===min).map(i=>esc(S.players[i]));
+    h+=`<div class="banner"><b>${winners.join(' & ')} win${winners.length>1?'':'s'}</b>with ${min} point${min===1?'':'s'}</div><div style="height:14px"></div>`;
+  }
+
+  h+=`<div class="card board">`;
+  order.forEach((i,k)=>{
+    const rank=t.filter(v=>v<t[i]).length+1;
+    const lead=S.rounds.length && t[i]===min;
+    const pct=Math.max(0,Math.min(100,t[i]/S.target*100));
+    const d=last?last[i]:null;
+    const danger=t[i]>=S.target*0.8;
+    h+=`<div class="row ${lead?'leader':''} ${danger?'danger':''}">
+      <div class="rank">${rank}</div>
+      <div style="min-width:0"><div class="name">${esc(S.players[i])}</div>
+        <div class="sub">${S.target-t[i]>0?`${S.target-t[i]} to ${S.target}`:'Over the limit'}</div></div>
+      <div><div class="total">${t[i]}</div>
+        ${d!==null?`<div class="delta ${d>0?'up':d<0?'down':''}">${d>0?'+':''}${d} last</div>`:''}</div>
+      <div class="bar" style="width:${pct}%"></div></div>`;
+  });
+  h+=`</div>`;
+
+  h+=`<h2>Rounds <small>${S.rounds.length?'Tap a round to edit':''}</small></h2><div class="card">`;
+  if(!S.rounds.length){h+=`<div class="empty">No rounds yet. After each hand, tap <b>Score round</b>.</div>`}
+  else{
+    h+=`<table><thead><tr><th>#</th>${S.players.map(p=>`<th>${esc(p)}</th>`).join('')}</tr></thead><tbody>`;
+    S.rounds.forEach((r,ri)=>{
+      const p=roundPtsFull(r), sh=moonShooter(r);
+      h+=`<tr data-r="${ri}"><td>${ri+1}${sh>=0?' ☾':''}</td>${p.map((v,i)=>`<td class="${r.queen===i&&sh<0?'q':''} ${sh===i?'moon':''}">${v}</td>`).join('')}</tr>`;
+    });
+    h+=`</tbody><tfoot><tr><td><b>Σ</b></td>${t.map(v=>`<td><b>${v}</b></td>`).join('')}</tr></tfoot></table>`;
+  }
+  h+=`</div><p style="color:var(--paper);opacity:.55;font-size:12px;text-align:center;margin:18px 0">Red = took Q♠ · ☾ = shot the moon · saved on this device</p>`;
+
+  $('app').innerHTML=h;
+  const fab=$('fabBtn');
+  fab.parentElement.style.display='';
+  fab.textContent=over?'New game, same players':`Score round ${rnum}`;
+  fab.onclick=over?rematch:()=>openEditor(-1);
+  $('menuBtn').onclick=openMenu;
+  document.querySelectorAll('tbody tr').forEach(tr=>tr.onclick=()=>openEditor(+tr.dataset.r));
+}
+
+/* ---------- setup ---------- */
+let setup={n:4,names:['','','','','',''],target:100,jack:false};
+function renderSetup(prefill){
+  if(prefill){setup={n:prefill.players.length,names:[...prefill.players,'','','','',''].slice(0,6),target:prefill.target,jack:!!prefill.jack}}
+  $('fabBtn').parentElement.style.display='none';
+  let h=`<header><div><h1><span>♥</span> Hearts</h1><div class="meta">New game</div></div></header>
+  <div class="card" style="padding:16px">
+    <label class="field"><span>Players</span></label>
+    <div class="chips" style="margin:-6px 0 14px">${[3,4,5,6].map(k=>`<button class="chip ${setup.n===k?'on':''}" data-n="${k}">${k}</button>`).join('')}</div>`;
+  for(let i=0;i<setup.n;i++) h+=`<label class="field"><span>Player ${i+1}</span><input data-i="${i}" value="${esc(setup.names[i])}" placeholder="Player ${i+1}" autocomplete="off" autocapitalize="words" maxlength="14"></label>`;
+  h+=`<label class="field"><span>Game ends at</span></label>
+    <div class="chips" style="margin:-6px 0 14px">${[50,75,100,150].map(k=>`<button class="chip ${setup.target===k?'on':''}" data-t="${k}">${k}</button>`).join('')}</div>
+    <label class="opt">Jack of Diamonds −10 <input type="checkbox" id="jackOpt" ${setup.jack?'checked':''}></label>
+    <button class="primary" id="startBtn" style="margin-top:12px">Start game</button></div>`;
+  $('app').innerHTML=h;
+  document.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{grab();setup.n=+b.dataset.n;renderSetup()});
+  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{grab();setup.target=+b.dataset.t;renderSetup()});
+  $('startBtn').onclick=()=>{grab();
+    const players=[];for(let i=0;i<setup.n;i++)players.push(setup.names[i].trim()||`Player ${i+1}`);
+    S={players,target:setup.target,jack:setup.jack,rounds:[]};save();render();scrollTo(0,0)};
+  function grab(){document.querySelectorAll('input[data-i]').forEach(inp=>setup.names[+inp.dataset.i]=inp.value);setup.jack=$('jackOpt').checked}
+}
+
+/* ---------- round editor ---------- */
+function openEditor(ri){
+  const n=S.players.length;
+  draft= ri>=0 ? JSON.parse(JSON.stringify(S.rounds[ri])) : {hearts:Array(n).fill(0),queen:-1,jack:-1,moon:'add'};
+  draft._i=ri;
+  if(draft.jack==null)draft.jack=-1;
+  drawEditor();
+  document.body.classList.add('open');
+}
+function closeSheet(){document.body.classList.remove('open')}
+$('scrim').onclick=closeSheet;
+
+function drawEditor(){
+  const n=S.players.length, d=draft;
+  const sum=d.hearts.reduce((a,b)=>a+b,0), left=13-sum;
+  const sh=moonShooter(d);
+  const ok= sum===13 && d.queen>=0 && (!S.jack || d.jack>=0);
+  const rn=d._i>=0?d._i+1:S.rounds.length+1;
+  let h=`<h3>Round ${rn}</h3><p class="hint">Pass ${passFor(rn-1)} · count hearts each player took, then tap who took the queen${S.jack?' and the jack':''}.</p>`;
+  S.players.forEach((p,i)=>{
+    const pts=d.hearts[i]+(d.queen===i?13:0)+(S.jack&&d.jack===i?-10:0);
+    h+=`<div class="erow"><div style="min-width:0"><div class="name">${esc(p)}</div><div class="pts">${sh>=0?'—':pts+' pts'}</div></div>
+      <div class="step"><button data-m="${i}" aria-label="One fewer heart for ${esc(p)}">−</button><output>${d.hearts[i]}</output><button data-p="${i}" aria-label="One more heart for ${esc(p)}">+</button></div>
+      <div style="display:flex;gap:6px"><button class="qbtn ${d.queen===i?'on':''}" data-q="${i}" aria-label="${esc(p)} took the queen of spades">Q♠</button>
+      ${S.jack?`<button class="qbtn ${d.jack===i?'on':''}" data-j="${i}" aria-label="${esc(p)} took the jack of diamonds" style="${d.jack===i?'background:var(--ok);border-color:var(--ok)':''}">J♦</button>`:''}</div></div>`;
+  });
+  if(sh>=0){
+    h+=`<div class="moonbox"><b>☾ ${esc(S.players[sh])} shot the moon</b><div class="seg">
+      <button data-moon="add" class="${d.moon!=='sub'?'on':''}">Everyone else +26</button>
+      <button data-moon="sub" class="${d.moon==='sub'?'on':''}">${esc(S.players[sh])} −26</button></div></div>`;
+  }
+  let msg,cls='';
+  if(sum>13){msg=`${sum-13} heart${sum-13>1?'s':''} too many`;cls='bad'}
+  else if(left>0){msg=`${left} heart${left>1?'s':''} left to assign`}
+  else if(d.queen<0){msg='Who took the Q♠?'}
+  else if(S.jack&&d.jack<0){msg='Who took the J♦?'}
+  else {msg='All 26 points accounted for';cls='good'}
+  h+=`<div class="status ${cls}"><span>${msg}</span><span>${sum}/13 ♥</span></div>
+    <div class="actions">${d._i>=0?`<button class="secondary del" id="delR">Delete</button>`:`<button class="secondary" id="cancelR">Cancel</button>`}
+    <button class="primary" id="saveR" ${ok?'':'disabled'}>${d._i>=0?'Update':'Save round'}</button></div>`;
+  $('sheet').innerHTML=h;
+
+  const q=s=>document.querySelectorAll('#sheet '+s);
+  q('[data-p]').forEach(b=>b.onclick=()=>{const i=+b.dataset.p;if(d.hearts[i]<13&&sum<13){d.hearts[i]++;drawEditor()}});
+  q('[data-m]').forEach(b=>b.onclick=()=>{const i=+b.dataset.m;if(d.hearts[i]>0){d.hearts[i]--;drawEditor()}});
+  q('[data-q]').forEach(b=>b.onclick=()=>{const i=+b.dataset.q;d.queen=d.queen===i?-1:i;drawEditor()});
+  q('[data-j]').forEach(b=>b.onclick=()=>{const i=+b.dataset.j;d.jack=d.jack===i?-1:i;drawEditor()});
+  q('[data-moon]').forEach(b=>b.onclick=()=>{d.moon=b.dataset.moon;drawEditor()});
+  if($('cancelR'))$('cancelR').onclick=closeSheet;
+  if($('delR'))$('delR').onclick=()=>{if(confirm(`Delete round ${d._i+1}?`)){S.rounds.splice(d._i,1);save();closeSheet();render()}};
+  $('saveR').onclick=()=>{
+    const r={hearts:d.hearts.slice(),queen:d.queen,jack:S.jack?d.jack:-1,moon:d.moon};
+    if(d._i>=0)S.rounds[d._i]=r;else S.rounds.push(r);
+    save();closeSheet();render();
+  };
+}
+
+/* ---------- menu ---------- */
+function openMenu(){
+  $('sheet').innerHTML=`<h3>Game</h3><p class="hint">${S.players.map(esc).join(', ')} · to ${S.target}${S.jack?' · J♦ −10':''}</p>
+    <div style="display:grid;gap:8px">
+    <button class="secondary" id="mUndo" ${S.rounds.length?'':'disabled'}>Undo last round</button>
+    <button class="secondary" id="mRe">New game, same players</button>
+    <button class="secondary" id="mEdit">New game, change players</button>
+    <button class="secondary" id="mClose">Close</button></div>`;
+  document.body.classList.add('open');
+  $('mUndo').onclick=()=>{if(S.rounds.length&&confirm('Remove the last round?')){S.rounds.pop();save();closeSheet();render()}};
+  $('mRe').onclick=()=>{if(confirm('Start a new game? Current scores will be cleared.')){closeSheet();rematch(true)}};
+  $('mEdit').onclick=()=>{if(confirm('Start a new game? Current scores will be cleared.')){const p=S;S=null;save();closeSheet();renderSetup(p)}};
+  $('mClose').onclick=closeSheet;
+}
+function rematch(skip){S.rounds=[];save();render();scrollTo(0,0)}
+
+render();
+})();
+</script>
+</body>
+</html>
