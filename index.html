@@ -102,6 +102,13 @@ td.moon{background:#efe6cf}
 .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .opt{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;font-size:15px}
 .opt input{width:24px;height:24px;accent-color:var(--red)}
+.chart{padding:12px 10px 10px}
+.chart svg{display:block;width:100%;height:auto}
+.chart text{font-family:var(--sans);font-size:10px;fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 6px 2px;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.legend i{width:14px;height:4px;border-radius:2px;display:inline-block}
+.legend b{font-family:var(--serif);font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600}
 @media (prefers-reduced-motion:reduce){.sheet,.bar{transition:none}}
 </style>
 </head>
@@ -122,6 +129,8 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+const COLORS=['#b3242c','#2f5d8c','#2e6b45','#c49a2c','#6d4c8f','#3c8d8a'];
+const lim=()=>S.target?`to ${S.target}`:'No limit';
 function passFor(i){const n=S.players.length;const c=n===4?PASS4:PASSN;return c[i%c.length]}
 function moonShooter(r){
   const i=r.hearts.findIndex(h=>h===13);
@@ -144,6 +153,37 @@ function totals(){
   });
   return t;
 }
+function cumSeries(){
+  const t=S.players.map(()=>0), s=S.players.map(()=>[0]);
+  S.rounds.forEach(r=>roundPtsFull(r).forEach((v,i)=>{t[i]+=v;s[i].push(t[i])}));
+  return s;
+}
+function niceStep(x){if(x<=0)return 5;const p=Math.pow(10,Math.floor(Math.log10(x))),f=x/p;return (f<=1?1:f<=2?2:f<=5?5:10)*p}
+function chartSVG(){
+  const s=cumSeries(), N=S.rounds.length, W=340, H=210, L=32, R=12, T=10, B=26;
+  const all=s.flat();
+  let lo=Math.min(0,...all), hi=Math.max(10,...all);
+  const step=niceStep((hi-lo)/4); lo=Math.floor(lo/step)*step; hi=Math.ceil(hi/step)*step;
+  const x=i=>L+(N?i/N:0)*(W-L-R), y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let g='';
+  for(let v=lo;v<=hi+1e-9;v+=step){
+    g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${v===0?'#b9ae97':'#e2d9c6'}" stroke-width="${v===0?1.2:1}"/>`+
+       `<text x="${L-6}" y="${y(v)+3.5}" text-anchor="end">${v}</text>`;
+  }
+  if(S.target && S.target<=hi) g+=`<line x1="${L}" x2="${W-R}" y1="${y(S.target)}" y2="${y(S.target)}" stroke="#b3242c" stroke-dasharray="4 4" opacity=".6"/>`;
+  const xs=Math.max(1,Math.ceil(N/8));
+  for(let i=0;i<=N;i+=xs) g+=`<text x="${x(i)}" y="${H-B+16}" text-anchor="middle">${i}</text>`;
+  g+=`<text x="${(L+W-R)/2}" y="${H-1}" text-anchor="middle" style="font-size:9px">round</text>`;
+  s.forEach((ser,i)=>{
+    const c=COLORS[i%COLORS.length];
+    g+=`<polyline fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${ser.map((v,k)=>x(k).toFixed(1)+','+y(v).toFixed(1)).join(' ')}"/>`;
+    if(N<=20) ser.forEach((v,k)=>{if(k)g+=`<circle cx="${x(k)}" cy="${y(v)}" r="2.2" fill="${c}"/>`});
+    g+=`<circle cx="${x(N)}" cy="${y(ser[N])}" r="4" fill="${c}" stroke="#f6f1e6" stroke-width="1.5"/>`;
+  });
+  const t=s.map(a=>a[N]);
+  const leg=S.players.map((p,i)=>`<span><i style="background:${COLORS[i%COLORS.length]}"></i>${esc(p)} <b>${t[i]}</b></span>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cumulative score by round">${g}</svg><div class="legend">${leg}</div>`;
+}
 function roundPtsFull(r){
   const p=roundPts(r);
   if(S.jack && moonShooter(r)>=0 && r.jack!=null && r.jack>=0) p[r.jack]-=10;
@@ -154,14 +194,15 @@ function roundPtsFull(r){
 function render(){
   if(!S){renderSetup();return}
   const n=S.players.length, t=totals();
-  const over=t.some(v=>v>=S.target);
+  const over=S.target>0 && t.some(v=>v>=S.target);
+  const max=Math.max(...t);
   const min=Math.min(...t);
   const order=t.map((v,i)=>i).sort((a,b)=>t[a]-t[b]);
   const last=S.rounds.length?roundPtsFull(S.rounds[S.rounds.length-1]):null;
   const rnum=S.rounds.length+1;
 
   let h=`<header><div><h1><span>♥</span> Hearts</h1>
-    <div class="meta">${over?'Game over':`Round ${rnum}`} · to ${S.target}${over?'':`<span class="pass">Pass ${passFor(S.rounds.length)}</span>`}</div></div>
+    <div class="meta">${over?'Game over':`Round ${rnum}`} · ${lim()}${over?'':`<span class="pass">Pass ${passFor(S.rounds.length)}</span>`}</div></div>
     <button class="iconbtn" id="menuBtn" aria-label="Game menu">Menu</button></header>`;
 
   if(over){
@@ -173,18 +214,20 @@ function render(){
   order.forEach((i,k)=>{
     const rank=t.filter(v=>v<t[i]).length+1;
     const lead=S.rounds.length && t[i]===min;
-    const pct=Math.max(0,Math.min(100,t[i]/S.target*100));
+    const pct=Math.max(0,Math.min(100,S.target?t[i]/S.target*100:(max>0?t[i]/max*100:0)));
     const d=last?last[i]:null;
-    const danger=t[i]>=S.target*0.8;
+    const danger=S.target>0 && t[i]>=S.target*0.8;
     h+=`<div class="row ${lead?'leader':''} ${danger?'danger':''}">
       <div class="rank">${rank}</div>
       <div style="min-width:0"><div class="name">${esc(S.players[i])}</div>
-        <div class="sub">${S.target-t[i]>0?`${S.target-t[i]} to ${S.target}`:'Over the limit'}</div></div>
+        <div class="sub">${!S.target?(!S.rounds.length?'':t[i]===min?'Leading':`${t[i]-min} behind the leader`):S.target-t[i]>0?`${S.target-t[i]} to ${S.target}`:'Over the limit'}</div></div>
       <div><div class="total">${t[i]}</div>
         ${d!==null?`<div class="delta ${d>0?'up':d<0?'down':''}">${d>0?'+':''}${d} last</div>`:''}</div>
       <div class="bar" style="width:${pct}%"></div></div>`;
   });
   h+=`</div>`;
+
+  if(S.rounds.length) h+=`<h2>Score over time <small>cumulative</small></h2><div class="card chart">${chartSVG()}</div>`;
 
   h+=`<h2>Rounds <small>${S.rounds.length?'Tap a round to edit':''}</small></h2><div class="card">`;
   if(!S.rounds.length){h+=`<div class="empty">No rounds yet. After each hand, tap <b>Score round</b>.</div>`}
@@ -208,7 +251,7 @@ function render(){
 }
 
 /* ---------- setup ---------- */
-let setup={n:4,names:['','','','','',''],target:100,jack:false};
+let setup={n:4,names:['','','','','',''],target:0,jack:false};
 function renderSetup(prefill){
   if(prefill){setup={n:prefill.players.length,names:[...prefill.players,'','','','',''].slice(0,6),target:prefill.target,jack:!!prefill.jack}}
   $('fabBtn').parentElement.style.display='none';
@@ -218,7 +261,7 @@ function renderSetup(prefill){
     <div class="chips" style="margin:-6px 0 14px">${[3,4,5,6].map(k=>`<button class="chip ${setup.n===k?'on':''}" data-n="${k}">${k}</button>`).join('')}</div>`;
   for(let i=0;i<setup.n;i++) h+=`<label class="field"><span>Player ${i+1}</span><input data-i="${i}" value="${esc(setup.names[i])}" placeholder="Player ${i+1}" autocomplete="off" autocapitalize="words" maxlength="14"></label>`;
   h+=`<label class="field"><span>Game ends at</span></label>
-    <div class="chips" style="margin:-6px 0 14px">${[50,75,100,150].map(k=>`<button class="chip ${setup.target===k?'on':''}" data-t="${k}">${k}</button>`).join('')}</div>
+    <div class="chips" style="margin:-6px 0 14px">${[0,50,75,100,150].map(k=>`<button class="chip ${setup.target===k?'on':''}" data-t="${k}" ${k?'':'aria-label="No limit"'}>${k||'∞'}</button>`).join('')}</div>
     <label class="opt">Jack of Diamonds −10 <input type="checkbox" id="jackOpt" ${setup.jack?'checked':''}></label>
     <button class="primary" id="startBtn" style="margin-top:12px">Start game</button></div>`;
   $('app').innerHTML=h;
@@ -289,9 +332,10 @@ function drawEditor(){
 
 /* ---------- menu ---------- */
 function openMenu(){
-  $('sheet').innerHTML=`<h3>Game</h3><p class="hint">${S.players.map(esc).join(', ')} · to ${S.target}${S.jack?' · J♦ −10':''}</p>
+  $('sheet').innerHTML=`<h3>Game</h3><p class="hint">${S.players.map(esc).join(', ')} · ${lim()}${S.jack?' · J♦ −10':''}</p>
     <div style="display:grid;gap:8px">
     <button class="secondary" id="mUndo" ${S.rounds.length?'':'disabled'}>Undo last round</button>
+    ${S.target?`<button class="secondary" id="mNoLim">Remove score limit (keep playing)</button>`:''}
     <button class="secondary" id="mRe">New game, same players</button>
     <button class="secondary" id="mEdit">New game, change players</button>
     <button class="secondary" id="mClose">Close</button></div>`;
@@ -299,6 +343,7 @@ function openMenu(){
   $('mUndo').onclick=()=>{if(S.rounds.length&&confirm('Remove the last round?')){S.rounds.pop();save();closeSheet();render()}};
   $('mRe').onclick=()=>{if(confirm('Start a new game? Current scores will be cleared.')){closeSheet();rematch(true)}};
   $('mEdit').onclick=()=>{if(confirm('Start a new game? Current scores will be cleared.')){const p=S;S=null;save();closeSheet();renderSetup(p)}};
+  if($('mNoLim'))$('mNoLim').onclick=()=>{S.target=0;save();closeSheet();render()};
   $('mClose').onclick=closeSheet;
 }
 function rematch(skip){S.rounds=[];save();render();scrollTo(0,0)}
